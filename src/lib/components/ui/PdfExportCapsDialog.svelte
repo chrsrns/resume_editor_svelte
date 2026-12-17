@@ -47,6 +47,10 @@
     }
 
     function handleKeydown(e: KeyboardEvent) {
+        // Escape must close regardless of where focus sits: focus stays on
+        // the trigger outside the dialog after open, so a keydown handler on
+        // the non-focusable overlay never fires. Window-level listener it is.
+        if (!open) return;
         if (e.key === 'Escape') {
             onclose?.();
         }
@@ -73,9 +77,12 @@
     }
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
+
 {#if open}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="overlay" onclick={handleBackdropClick} onkeydown={handleKeydown}>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div class="overlay" onclick={handleBackdropClick}>
         <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-caps-dialog-title">
             <div class="dialog-header">
                 <h2 id="pdf-caps-dialog-title">

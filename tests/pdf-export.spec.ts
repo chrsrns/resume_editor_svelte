@@ -91,6 +91,25 @@ test('cap modal opens on Export PDF click and cancel fires no request', async ({
     expect(requests).toBe(0);
 });
 
+// --- Escape closes the caps modal without firing a request ---
+
+test('Escape closes the cap modal and fires no request', async ({ page }) => {
+    await openDetailPage(page);
+
+    let requests = 0;
+    await page.route(pdfUrlPattern, async (route) => {
+        requests += 1;
+        await route.fulfill({ status: 200, contentType: 'application/pdf', body: pdfBytes });
+    });
+
+    await openCapsDialog(page);
+    await page.keyboard.press('Escape');
+    await expect(
+        page.getByRole('dialog').getByRole('heading', { name: 'Export PDF' })
+    ).not.toBeVisible();
+    expect(requests).toBe(0);
+});
+
 // --- empty inputs: request URL carries no print params ---
 
 test('export with empty inputs omits print params', async ({ page }) => {
