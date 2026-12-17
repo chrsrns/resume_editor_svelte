@@ -342,10 +342,11 @@
         const id = resume.id;
         const name = resume.name;
         pdfCapsOpen = false;
-        writePdfCaps(id, caps);
         pdfLoading = true;
         try {
-            const blob = await exportResumePdf(id, caps);
+            const pending = exportResumePdf(id, caps);
+            writePdfCaps(id, caps);
+            const blob = await pending;
             pdfLoading = false;
             if (!pdfMounted || page.params.id !== id) return;
             downloadBlob(blob, `${name}.pdf`);
