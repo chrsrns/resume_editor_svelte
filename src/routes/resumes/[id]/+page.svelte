@@ -14,7 +14,13 @@
         listPortfolioProjects,
         listPortfolioTechnologies
     } from '$lib/api/portfolio';
-    import { getResume, exportResumeMarkdown, importResumeMarkdownInto } from '$lib/api/resumes';
+    import {
+        getResume,
+        exportResumeMarkdown,
+        exportResumePdf,
+        importResumeMarkdownInto
+    } from '$lib/api/resumes';
+    import { readPdfCaps, writePdfCaps } from '$lib/pdfCaps';
     import { listSkills } from '$lib/api/skills';
     import { listWorkExperienceKeyPoints, listWorkExperiences } from '$lib/api/work-experience';
     import { ApiError } from '$lib/api/client';
@@ -42,6 +48,9 @@
     import ExecutiveSummaryCard from '$lib/components/ExecutiveSummaryCard.svelte';
     import Button from '$lib/components/ui/Button.svelte';
     import ErrorDialog from '$lib/components/ui/ErrorDialog.svelte';
+    import PdfExportCapsDialog from '$lib/components/ui/PdfExportCapsDialog.svelte';
+    import PdfExportLoadingDialog from '$lib/components/ui/PdfExportLoadingDialog.svelte';
+    import { onDestroy } from 'svelte';
     import Eye from '@lucide/svelte/icons/eye';
     import Mail from '@lucide/svelte/icons/mail';
     import Image from '@lucide/svelte/icons/image';
@@ -110,6 +119,13 @@
     let exportErrorOpen = $state(false);
     let exportErrorTitle = $state('Export failed');
     let exportErrorMessage = $state('');
+    let pdfCapsOpen = $state(false);
+    let pdfLoading = $state(false);
+    let pdfInitialCaps = $state<{ printProjects?: number; printExperiences?: number }>({});
+    let pdfMounted = true;
+    onDestroy(() => {
+        pdfMounted = false;
+    });
 
     let openImport: (() => void) | undefined = $state();
     let importBusy = $state(false);
@@ -314,6 +330,39 @@
         exportErrorOpen = false;
     }
 
+    function handleExportPdfClick() {
+        if (!resume) return;
+        pdfInitialCaps = readPdfCaps(resume.id);
+        exportErrorOpen = false;
+        pdfCapsOpen = true;
+    }
+
+    async function handlePdfExport(caps: { printProjects?: number; printExperiences?: number }) {
+        if (!resume) return;
+        const id = resume.id;
+        const name = resume.name;
+        pdfCapsOpen = false;
+        writePdfCaps(id, caps);
+        pdfLoading = true;
+        try {
+            const blob = await exportResumePdf(id, caps);
+            pdfLoading = false;
+            if (!pdfMounted || page.params.id !== id) return;
+            downloadBlob(blob, `${name}.pdf`);
+        } catch (e) {
+            pdfLoading = false;
+            if (!pdfMounted || page.params.id !== id) return;
+            const err = e as ApiError;
+            exportErrorTitle = 'Export failed';
+            exportErrorMessage = err.message;
+            exportErrorOpen = true;
+        }
+    }
+
+    function closePdfCaps() {
+        pdfCapsOpen = false;
+    }
+
     async function handleImportFile(file: File) {
         if (!resume) return;
         const confirmed = confirm(
@@ -380,6 +429,7 @@
         {resume}
         canEdit={$currentUser !== null && resume.created_by === $currentUser.id}
         onExport={handleExport}
+        onExportPdf={handleExportPdfClick}
         extraActions={$currentUser !== null && resume.created_by === $currentUser.id
             ? headerActions
             : undefined}
@@ -414,6 +464,16 @@
         message={exportErrorMessage}
         onclose={closeExportError}
     />
+
+    <PdfExportCapsDialog
+        open={pdfCapsOpen}
+        initialProjects={pdfInitialCaps.printProjects}
+        initialExperiences={pdfInitialCaps.printExperiences}
+        onexport={handlePdfExport}
+        onclose={closePdfCaps}
+    />
+
+    <PdfExportLoadingDialog open={pdfLoading} />
 
     <ErrorDialog
         open={importErrorOpen}
