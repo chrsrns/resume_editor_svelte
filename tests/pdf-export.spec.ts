@@ -149,6 +149,8 @@ test('invalid cap input blocks export with inline validation and no request', as
 
     await expect(page.getByText('Enter a positive whole number, or leave empty')).toBeVisible();
     expect(requests).toBe(0);
+    // a validation-blocked Export writes nothing to storage
+    expect(await page.evaluate(() => localStorage.getItem('pdf_print_caps'))).toBeNull();
 
     // the caps dialog stays open; correcting the input unblocks
     await page.getByLabel('Portfolio projects').fill('0');
