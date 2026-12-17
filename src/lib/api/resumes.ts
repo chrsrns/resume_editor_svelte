@@ -1,4 +1,4 @@
-import { apiRequest, apiCall, apiRawRequest, ApiError } from './client';
+import { apiRequest, apiCall, apiRawRequest, apiBinaryRequest, ApiError } from './client';
 import type {
     Resume,
     NewResumeRequest,
@@ -118,6 +118,33 @@ export async function exportResumeMarkdown(id: string): Promise<Blob> {
     }
 
     return new Blob([text], { type: 'text/markdown' });
+}
+
+export async function exportResumePdf(
+    id: string,
+    caps?: { printProjects?: number; printExperiences?: number }
+): Promise<Blob> {
+    const params = new URLSearchParams();
+    if (caps?.printProjects !== undefined) {
+        params.set('print_projects', String(caps.printProjects));
+    }
+    if (caps?.printExperiences !== undefined) {
+        params.set('print_experiences', String(caps.printExperiences));
+    }
+    const query = params.size > 0 ? `?${params.toString()}` : '';
+    const { res, blob, parsed } = await apiBinaryRequest(`/resume/${id}/export/pdf${query}`, {
+        auth: true
+    });
+
+    if (!res.ok) {
+        throw new ApiError(res.status, ApiError.messageFrom(parsed, 'Export failed'));
+    }
+
+    if (blob === undefined) {
+        throw new ApiError(500, 'Missing PDF body');
+    }
+
+    return blob;
 }
 
 export async function importResumeMarkdown(markdown: string): Promise<Resume> {
