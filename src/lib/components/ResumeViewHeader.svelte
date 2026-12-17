@@ -6,10 +6,11 @@
     import Button from '$lib/components/ui/Button.svelte';
     import type { Resume } from '$lib/types';
 
-    let { resume, canEdit, onExport, extraActions } = $props<{
+    let { resume, canEdit, onExport, onExportPdf, extraActions } = $props<{
         resume: Resume;
         canEdit: boolean;
         onExport?: () => void;
+        onExportPdf?: () => void;
         extraActions?: import('svelte').Snippet;
     }>();
 </script>
@@ -37,6 +38,12 @@
             <Button variant="secondary" onclick={onExport}>
                 {#snippet icon()}<FileDown size={16} />{/snippet}
                 Export Markdown
+            </Button>
+        {/if}
+        {#if onExportPdf}
+            <Button variant="secondary" onclick={onExportPdf}>
+                {#snippet icon()}<FileDown size={16} />{/snippet}
+                Export PDF
             </Button>
         {/if}
         {#if canEdit}

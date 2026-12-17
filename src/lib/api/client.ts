@@ -236,3 +236,56 @@ export async function apiRawRequest(
 
     return { res, text, parsed };
 }
+
+/**
+ * Binary-transport request for non-text payloads (e.g. application/pdf).
+ * Single attempt — no retry, mirroring the apiRawRequest law: a retried render
+ * multiplies the minute-scale queued wait inside an uncancellable wait UX.
+ * Success bodies are consumed as a Blob so binary bytes survive untouched;
+ * error bodies are consumed as text and best-effort JSON-parsed so the
+ * apiErrorMessage precedence can render the server message verbatim.
+ */
+export async function apiBinaryRequest(
+    path: string,
+    options: ApiRawRequestOptions = {}
+): Promise<{ res: Response; blob?: Blob; parsed: { body?: unknown } | undefined }> {
+    const url = `${getApiBaseUrl()}${path}`;
+    const token = get(authToken);
+
+    const headers: Record<string, string> = {};
+    if (options.contentType) {
+        headers['Content-Type'] = options.contentType;
+    }
+    if (options.auth && token) {
+        headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const res = await fetch(url, {
+        method: options.method ?? 'GET',
+        headers,
+        body: options.rawBody
+    });
+
+    if (res.status === 401 && options.auth) {
+        clearAuthToken();
+        clearCurrentUser();
+        if (token) {
+            raiseSessionExpiredNotice();
+        }
+    }
+
+    if (res.ok) {
+        const blob = await res.blob();
+        return { res, blob, parsed: undefined };
+    }
+
+    const text = await res.text();
+    let parsed: { body?: unknown } | undefined;
+    try {
+        parsed = JSON.parse(text) as { body?: unknown };
+    } catch {
+        parsed = undefined;
+    }
+
+    return { res, parsed };
+}

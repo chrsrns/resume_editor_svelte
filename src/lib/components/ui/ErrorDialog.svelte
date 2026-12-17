@@ -22,15 +22,21 @@
     }
 
     function handleKeydown(e: KeyboardEvent) {
+        // Escape is bound window-level: focus need not sit inside the
+        // dialog for the close affordance to work (B16/B17).
+        if (!open) return;
         if (e.key === 'Escape') {
             onclose?.();
         }
     }
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
+
 {#if open}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="overlay" onclick={handleBackdropClick} onkeydown={handleKeydown}>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div class="overlay" onclick={handleBackdropClick}>
         <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
             <div class="dialog-header">
                 <h2 id="dialog-title">
